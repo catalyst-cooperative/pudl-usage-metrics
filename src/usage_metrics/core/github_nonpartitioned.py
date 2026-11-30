@@ -1,4 +1,4 @@
-"""Transform data from Github logs for stargazer and fork data."""
+"""Transform data from Github logs for stargazer, star history and fork data."""
 
 import os
 
@@ -57,8 +57,7 @@ def core_github_forks(
 @asset(
     io_manager_key="parquet_manager",
     kinds={"parquet"},
-    # 2026-07-29: disabling stargazers
-    tags={"source": "github_nonpartitioned", "disabled": "true"},
+    tags={"source": "github_nonpartitioned"},
 )
 def core_github_stargazers(
     context: AssetExecutionContext,
@@ -78,6 +77,30 @@ def core_github_stargazers(
     # Check validity of PK column
     df = df.set_index("id")
     assert df.index.is_unique
+
+    context.log.info(f"Saving to {os.getenv('METRICS_PROD_ENV', 'local')} environment.")
+
+    return df.reset_index()
+
+
+@asset(
+    io_manager_key="parquet_manager",
+    kinds={"parquet"},
+    tags={"source": "github_nonpartitioned"},
+)
+def core_github_star_history(
+    context: AssetExecutionContext,
+    raw_github_star_history: pd.DataFrame,
+) -> pd.DataFrame:
+    """Add a running total to the daily stars of the PUDL Github repository."""
+    df = raw_github_star_history.set_index("metrics_date").sort_index()
+    # The latest week includes days that haven't happened yet.
+    df = df.loc[: pd.Timestamp.now()]
+
+    # Check validity of PK column
+    assert df.index.is_unique
+
+    df["total_stars"] = df["new_stars"].cumsum()
 
     context.log.info(f"Saving to {os.getenv('METRICS_PROD_ENV', 'local')} environment.")
 
