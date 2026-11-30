@@ -64,10 +64,10 @@ def get_biweekly_metrics(owner: str, repo: str, token: str, metric: str) -> str:
 
 
 def get_persistent_metrics(owner: str, repo: str, token: str, metric: str) -> str:
-    """Get githubs persistent metrics: forks.
+    """Get githubs persistent metrics: forks and stargazers.
 
     Args:
-        metrics (str): the metric to retrieve (forks)
+        metrics (str): the metric to retrieve (forks | stargazers)
 
     Returns:
         json (str): A json string of metrics.
@@ -97,39 +97,54 @@ def get_persistent_metrics(owner: str, repo: str, token: str, metric: str) -> st
     return json.dumps(metrics)
 
 
+def get_all_pages(url: str, headers: dict[str, str]) -> list:
+    """Get the items from every page of a Github API listing.
+
+    Raises:
+        requests.HTTPError: If any page can't be read.
+    """
+    items = []
+    next_url: str | None = url
+    while next_url:
+        response = requests.get(next_url, headers=headers, timeout=100)
+        response.raise_for_status()
+        items += response.json()
+        next_url = response.links.get("next", {}).get("url")
+    return items
+
+
+def get_stargazers(owner: str, repo: str, token: str) -> str:
+    """Get the users who have starred a repository, and when they did.
+
+    Github only lets admins and collaborators of the repository see this list.
+
+    Returns:
+        json (str): A JSON list of stargazers.
+
+    Raises:
+        ValueError: If the list is empty, so that it never replaces a real one.
+    """
+    stargazers = get_all_pages(
+        f"https://api.github.com/repos/{owner}/{repo}/stargazers?per_page=100",
+        headers={
+            "Authorization": f"token {token}",
+            # Includes the time of each star.
+            "Accept": "application/vnd.github.star+json",
+        },
+    )
+    if not stargazers:
+        raise ValueError(f"Github API returned no stargazers for {owner}/{repo}.")
+    return json.dumps(stargazers)
+
+
 def get_star_history(owner: str, repo: str, token: str) -> str:
     """Get the number of stars given to a repository on each day since it was created.
 
-    Unlike the list of stargazers, which GitHub restricts to admins and collaborators,
-    this only holds counts. It is grouped into weeks, and spread over several pages.
-
     Returns:
-        json (str): A JSON list of every week, most recent first.
-
-    Raises:
-        ValueError: If any page can't be read, or there is no history at all, so that
-            an error or a partial history is never archived.
+        json (str): A JSON list of weeks, most recent first.
     """
     url = f"https://api.github.com/repos/{owner}/{repo}/stargazers/history?per_page=30"
-    headers = {
-        "Authorization": f"token {token}",
-        "Accept": "application/vnd.github+json",
-    }
-
-    weeks = []
-    while url:
-        response = requests.get(url, headers=headers, timeout=100)
-        if response.status_code != 200:
-            raise ValueError(
-                f"Github API for star history returned status {response.status_code}: "
-                f"{response.text}. See URL {url}"
-            )
-        weeks += response.json()
-        url = response.links.get("next", {}).get("url")
-
-    if not weeks:
-        raise ValueError(f"Github API returned no star history for {owner}/{repo}.")
-    return json.dumps(weeks)
+    return json.dumps(get_all_pages(url, {"Authorization": f"token {token}"}))
 
 
 def upload_to_bucket(data, metric):
@@ -170,3 +185,10 @@ def save_metrics():
 
     star_history = Metric("stargazers/history", "star_history")
     upload_to_bucket(get_star_history(owner, repo, token), star_history)
+
+    # Only used to read the stargazers: this token can do more than the one above.
+    stargazers_token = os.environ["API_TOKEN_GITHUB_STARGAZERS"]
+    upload_to_bucket(
+        get_stargazers(owner, repo, stargazers_token),
+        Metric("stargazers", "stargazers"),
+    )

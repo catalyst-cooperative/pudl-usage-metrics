@@ -24,7 +24,7 @@ from usage_metrics.paths import PUDL_METRICS_ARCHIVES_BUCKET
 from usage_metrics.raw.extract import GCS_EXTRACT_RETRY_POLICY, GCSExtractor
 
 DailyMetricType = Literal["clones", "popular_paths", "popular_referrers", "views"]
-CumulativeMetricType = Literal["star_history", "forks"]
+CumulativeMetricType = Literal["stargazers", "star_history", "forks"]
 GithubMetricType = DailyMetricType | CumulativeMetricType
 
 DAILY_METRIC_TYPES: list[DailyMetricType] = list(get_args(DailyMetricType))
@@ -108,6 +108,17 @@ class GithubExtractor(GCSExtractor):
         """Extract popular referrers data from popular referrers JSON file."""
         return pd.DataFrame(metric_json)
 
+    def extract_stargazers(self, metric_json):
+        """Extract stargazers data from stargazers JSON file."""
+        trns_metric_json = []
+        for stargazer in metric_json:
+            user = stargazer["user"]
+            starred_at = stargazer["starred_at"]
+            user["starred_at"] = starred_at
+            trns_metric_json.append(user)
+
+        return pd.DataFrame(trns_metric_json)
+
     def extract_star_history(self, metric_json):
         """Extract the number of stars on each day from star history JSON file.
 
@@ -135,6 +146,7 @@ class GithubExtractor(GCSExtractor):
         "views": extract_views,
         "popular_paths": extract_popular_paths,
         "popular_referrers": extract_popular_referrers,
+        "stargazers": extract_stargazers,
         "star_history": extract_star_history,
         "forks": extract_forks,
     }
@@ -148,15 +160,11 @@ class GithubExtractor(GCSExtractor):
         gh_df = extract_func(self, metric_json)
         # Add date of file as column if the extract combines multiple dataframes
         # and contains no timestamp column
-        if self.metric in ["popular_paths", "popular_referrers", "star_history"]:
+        if self.metric in ["popular_paths", "popular_referrers"]:
             date_match = re.search(r"\d{4}-\d{2}-\d{2}", str(file_path))
             if date_match is None:
                 raise ValueError(f"Could not find a date in file path {file_path}")
-            if self.metric == "star_history":
-                # The last week runs past the day the file was saved.
-                gh_df = gh_df[gh_df.metrics_date <= date_match.group()]
-            else:
-                gh_df["metrics_date"] = date_match.group()
+            gh_df["metrics_date"] = date_match.group()
         return gh_df
 
 

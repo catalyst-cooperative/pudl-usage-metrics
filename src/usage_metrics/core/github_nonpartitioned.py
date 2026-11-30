@@ -1,4 +1,4 @@
-"""Transform data from Github logs for star history and fork data."""
+"""Transform data from Github logs for stargazer, star history and fork data."""
 
 import os
 
@@ -59,12 +59,43 @@ def core_github_forks(
     kinds={"parquet"},
     tags={"source": "github_nonpartitioned"},
 )
+def core_github_stargazers(
+    context: AssetExecutionContext,
+    raw_github_stargazers: pd.DataFrame,
+) -> pd.DataFrame:
+    """Transform the stargazers to the PUDL Github repository."""
+    df = raw_github_stargazers
+
+    # Drop fields that don't pertain to usage metrics
+    df = df.rename({"size": "size_kb"}).drop(
+        columns=["gravatar_id", "avatar_url", "user_view_type"],
+    )
+
+    # Convert string to datetime using Pandas
+    df["starred_at"] = pd.to_datetime(df["starred_at"])
+
+    # Check validity of PK column
+    df = df.set_index("id")
+    assert df.index.is_unique
+
+    context.log.info(f"Saving to {os.getenv('METRICS_PROD_ENV', 'local')} environment.")
+
+    return df.reset_index()
+
+
+@asset(
+    io_manager_key="parquet_manager",
+    kinds={"parquet"},
+    tags={"source": "github_nonpartitioned"},
+)
 def core_github_star_history(
     context: AssetExecutionContext,
     raw_github_star_history: pd.DataFrame,
 ) -> pd.DataFrame:
     """Add a running total to the daily stars of the PUDL Github repository."""
     df = raw_github_star_history.set_index("metrics_date").sort_index()
+    # The latest week includes days that haven't happened yet.
+    df = df.loc[: pd.Timestamp.now()]
 
     # Check validity of PK column
     assert df.index.is_unique

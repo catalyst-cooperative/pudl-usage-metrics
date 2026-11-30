@@ -1,7 +1,7 @@
 """Extract non-partitioned data from Github logs.
 
-This includes star history and fork data, which when queried from Github returns data
-for the entire history of the repository.
+This includes stargazer, star history and fork data, which when queried from Github
+returns data for the entire history of the repository.
 """
 
 import pandas as pd

@@ -818,6 +818,86 @@ core_github_forks = _table_schema(
 )
 
 # See docs: https://docs.github.com/en/rest/activity/starring
+core_github_stargazers = _table_schema(
+    name="core_github_stargazers",
+    columns=[
+        _column(
+            name="id",
+            dtype=int,
+            description="The unique identifier for each stargazer.",
+        ),
+        _column(
+            name="starred_at",
+            dtype=Timestamp,
+            description="When the user starred the repository, in UTC.",
+        ),
+        _column(name="login", dtype=str, description="Github username."),
+        _column(
+            name="node_id",
+            dtype=str,
+            description="The global node ID of the fork in Github.",
+        ),
+        _column(name="url", dtype=str, description="API link to the user account."),
+        _column(
+            name="html_url",
+            dtype=str,
+            description="HTML link to the user account.",
+        ),
+        _column(
+            name="followers_url",
+            dtype=str,
+            description="API link to the user's followers.",
+        ),
+        _column(
+            name="following_url",
+            dtype=str,
+            description="API link to a list of users that the user is following.",
+        ),
+        _column(
+            name="gists_url",
+            dtype=str,
+            description="API link to a list of the user's gists.",
+        ),
+        _column(
+            name="starred_url",
+            dtype=str,
+            description="API link to a list of the user's starred repositories.",
+        ),
+        _column(
+            name="subscriptions_url",
+            dtype=str,
+            description="API link to a list of the user's subscriptions.",
+        ),
+        _column(
+            name="organizations_url",
+            dtype=str,
+            description="API link to a list of the user's organizations.",
+        ),
+        _column(
+            name="repos_url",
+            dtype=str,
+            description="API link to a list of the user's repositories.",
+        ),
+        _column(
+            name="events_url",
+            dtype=str,
+            description="API link to a list of the user's events.",
+        ),
+        _column(
+            name="received_events_url",
+            dtype=str,
+            description="API link to a list of the user's received events.",
+        ),
+        _column(name="type", dtype=str, description="Type of entity (e.g., user)."),
+        _column(
+            name="site_admin", dtype=bool, description="Is this user a site admin?"
+        ),
+    ],
+    description="Snapshot of all users who have starred the PUDL GitHub repository.",
+    primary_key=["id"],
+)
+
+# See docs: https://docs.github.com/en/rest/activity/starring
 core_github_star_history = _table_schema(
     name="core_github_star_history",
     columns=[
@@ -1398,6 +1478,7 @@ usage_metrics_schemas: dict[str, pandera.DataFrameSchema] = {
         core_github_clones,
         core_github_views,
         core_github_forks,
+        core_github_stargazers,
         core_github_star_history,
         core_zenodo_logs,
         core_eel_hole_log_ins,
