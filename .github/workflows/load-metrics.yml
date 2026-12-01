@@ -29,6 +29,15 @@ on:
         required: false
         type: boolean
         default: false
+      gcs_target:
+        description: "Target GCS bucket name. `metrics.catalyst.coop` is prod, make sure you know what you're doing."
+        required: true
+        type: choice
+        default: metrics-test-catalyst-coop
+        # NOTE (2026-11-30): if we decide we want to run against *many* different test buckets we might want to switch to free text.
+        options:
+          - metrics-test-catalyst-coop
+          - metrics.catalyst.coop
   # Disabled until the stack of PRs that fixes the ETL is merged: a scheduled run
   # can't succeed before then. Run this workflow with workflow_dispatch from a branch
   # instead. Restore the daily run afterwards:
@@ -41,7 +50,8 @@ env:
   GCS_DOWNLOAD_WORKERS: "32"
   # Concurrent server-side GCS compose() calls when compacting S3 logs
   GCS_COMPOSE_WORKERS: "128"
-
+  # Scheduled runs always target prod; manual runs target whatever you chose.
+  PUDL_METRICS_GCS_BASE_PATH: gs://${{ github.event_name == 'schedule' && 'metrics.catalyst.coop' || github.event.inputs.gcs_target }}
 jobs:
   compute-partitions:
     runs-on: ubuntu-latest
