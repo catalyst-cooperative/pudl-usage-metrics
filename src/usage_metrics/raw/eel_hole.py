@@ -88,8 +88,7 @@ def raw_eel_hole_logs(
 ) -> Iterator[Output[pd.DataFrame]]:
     """Extract one day of eel hole logs from its sub-daily files.
 
-    Nothing is produced for a day whose logs have expired, or aren't all in GCS yet:
-    processing part of a day could replace its complete outputs.
+    To prevent data loss, nothing is produced for a day whose logs have expired, or aren't all in GCS yet.
     """
     day = date.fromisoformat(context.partition_key)
     if day < FIRST_COMPLETE_RAW_DAY:

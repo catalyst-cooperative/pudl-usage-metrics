@@ -355,8 +355,10 @@ def compacted_s3_logs(
 ) -> Iterator[MaterializeResult]:
     """Concatenate a day's S3 log objects into one zstd file in GCS.
 
-    An existing artifact is reused without touching the source bucket, unless a
-    rebuild is asked for. Otherwise the day's objects are composed server-side,
+    An existing artifact without a rebuild request is reused without touching
+    the source bucket.
+    For explicit rebuilds and where no pre-existing artifact is available,
+    the day's objects are composed server-side,
     downloaded, compressed and uploaded.
 
     A day without logs stores nothing and produces nothing, so nothing downstream
@@ -432,7 +434,7 @@ def compacted_s3_logs(
 def raw_s3_logs(context: AssetExecutionContext) -> Iterator[Output[pd.DataFrame]]:
     """Read a day's compacted S3 logs (see ``compacted_s3_logs``) into one DataFrame.
 
-    Nothing is produced for a day without logs, so nothing downstream runs.
+    For a day without logs, nothing is produced, and nothing downstream will run.
     """
     key = context.partition_key
     ext = S3Extractor()
