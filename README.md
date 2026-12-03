@@ -246,8 +246,9 @@ Each day's S3 logs are combined into one compacted log, which later runs reuse.
 `--rebuild` builds it again from the raw logs, with these protections:
 
 - If there are no raw logs, the existing compacted log is kept, used, and reported.
-- If there are fewer raw logs than it was built from, or they hold no records, the run
-  fails and the compacted log is left alone. Delete it first if it should be replaced.
+- If there are fewer raw logs than it was built from, that number wasn't recorded, or
+  the raw logs hold no records, the run fails and the compacted log is left alone.
+  Delete it first if it should be replaced.
 
 #### Local S3 runs also write to GCS
 

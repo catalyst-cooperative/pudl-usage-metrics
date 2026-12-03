@@ -338,9 +338,10 @@ def _build_artifact(
     return dest, count
 
 
-def _source_count(artifact: storage.Blob) -> int:
-    """How many raw log objects an artifact was built from, or 0 if it doesn't say."""
-    return int((artifact.metadata or {}).get("source_object_count", 0))
+def _source_count(artifact: storage.Blob) -> int | None:
+    """How many raw log objects an artifact was built from, or None if unrecorded."""
+    count = (artifact.metadata or {}).get("source_object_count")
+    return None if count is None else int(count)
 
 
 @asset(
@@ -367,7 +368,8 @@ def compacted_s3_logs(
 
     Raises:
         Failure: If a rebuild finds fewer raw log objects than the existing artifact
-            was built from, or the objects hold no records. Nothing is replaced.
+            was built from, the existing artifact doesn't record that number, or the
+            objects hold no records. Nothing is replaced.
     """
     key = context.partition_key
     ext = S3Extractor()
@@ -399,15 +401,19 @@ def compacted_s3_logs(
         yield MaterializeResult(metadata={"action": "kept"})
         return
     local, count = built
-    if existing is not None and count < _source_count(existing):
-        raise Failure(
-            description=(
-                f"Found {count:,} raw log objects for {key}, but gs://{bucket_name}/"
-                f"{path} was built from {_source_count(existing):,}, so it was not "
-                "replaced. If it really should be, delete it and run again."
-            ),
-            allow_retries=False,
-        )
+    if existing is not None:
+        previous = _source_count(existing)
+        # Without a recorded number, we can't tell whether replacing it loses records.
+        if previous is None or count < previous:
+            built_from = "an unknown number" if previous is None else f"{previous:,}"
+            raise Failure(
+                description=(
+                    f"Found {count:,} raw log objects for {key}, but gs://"
+                    f"{bucket_name}/{path} was built from {built_from}, so it was not "
+                    "replaced. If it really should be, delete it and run again."
+                ),
+                allow_retries=False,
+            )
 
     blob = artifacts.blob(path)
     blob.metadata = {

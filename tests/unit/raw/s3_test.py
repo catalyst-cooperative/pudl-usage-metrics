@@ -411,6 +411,18 @@ def test_rebuild_never_replaces_the_artifact_with_less(fake_s3_gcs, remaining, o
     assert stored_artifact(client)[0] == RECORD_A + RECORD_B
 
 
+def test_rebuild_keeps_an_artifact_without_a_source_count(fake_s3_gcs):
+    """It might have been built from more raw logs than there are now."""
+    client = fake_s3_gcs({f"{DAY}-00-00-00-a": RECORD_A})
+    run_compacted_asset()
+    artifact_blob(client).metadata = None
+    client.bucket(BUCKET).blob(f"{DAY}-00-00-01-b").upload_from_string(RECORD_B)
+
+    with pytest.raises(Failure):
+        run_compacted_asset(rebuild=True)
+    assert stored_artifact(client)[0] == RECORD_A
+
+
 def test_compacted_falls_back_when_records_are_fused(fake_s3_gcs):
     """A source object missing its newline fuses records under compose; the
     build detects that and redoes the day with newline padding."""
