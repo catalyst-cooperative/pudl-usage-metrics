@@ -266,7 +266,7 @@ class GCSExtractor(ABC):
         for source in sources:
             try:
                 frame = self.load_file(source)
-            except (pd.errors.EmptyDataError, pl.exceptions.NoDataError):
+            except pd.errors.EmptyDataError, pl.exceptions.NoDataError:
                 context.log.warning(f"{source} contains no data, skipping.")
                 continue
             frames.append(
