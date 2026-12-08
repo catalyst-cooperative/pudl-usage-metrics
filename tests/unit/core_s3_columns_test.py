@@ -16,8 +16,8 @@ from usage_metrics.core.s3 import S3_LOG_COLUMNS, name_s3_log_columns
 from usage_metrics.models import usage_metrics_schemas
 from usage_metrics.schemas import arrow_schema
 
-BEFORE_AWS_REGION = "2026-02-15"
-AFTER_AWS_REGION = "2026-02-16"
+BEFORE_AWS_REGION = "2026-02-24"
+AFTER_AWS_REGION = "2026-02-25"
 
 OWNER = "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"
 # Each field of an S3 access log row, in order. Quoted fields contain spaces.
