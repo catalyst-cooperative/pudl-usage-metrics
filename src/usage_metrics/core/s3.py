@@ -45,7 +45,7 @@ S3_LOG_COLUMNS = [
 ]
 """Names of the fields in an S3 access log row, in the order AWS writes them."""
 
-LAST_PARTITION_WITHOUT_AWS_REGION = "2026-02-15"
+LAST_PARTITION_WITHOUT_AWS_REGION = "2026-02-24"
 """In late February 2026 AWS added an aws_region field to the end of each row.
 
 We don't need it, so it is dropped rather than persisted.
