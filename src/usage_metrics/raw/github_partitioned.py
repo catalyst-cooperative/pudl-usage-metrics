@@ -25,7 +25,7 @@ from usage_metrics.paths import PUDL_METRICS_ARCHIVES_BUCKET
 from usage_metrics.raw.extract import GCS_EXTRACT_RETRY_POLICY, GCSExtractor
 
 DailyMetricType = Literal["clones", "popular_paths", "popular_referrers", "views"]
-CumulativeMetricType = Literal["stargazers", "forks"]
+CumulativeMetricType = Literal["stargazers", "star_history", "forks"]
 GithubMetricType = DailyMetricType | CumulativeMetricType
 
 DAILY_METRIC_TYPES: list[DailyMetricType] = list(get_args(DailyMetricType))
@@ -120,6 +120,24 @@ class GithubExtractor(GCSExtractor):
 
         return pd.DataFrame(trns_metric_json)
 
+    def extract_star_history(self, metric_json):
+        """Extract the number of stars on each day from star history JSON file.
+
+        Each week is given as the Unix time of its Sunday and a count for each of its
+        seven days.
+        """
+        return pd.DataFrame(
+            [
+                {
+                    "metrics_date": pd.Timestamp(week["week"], unit="s")
+                    + pd.Timedelta(days=day),
+                    "new_stars": new_stars,
+                }
+                for week in metric_json
+                for day, new_stars in enumerate(week["days"])
+            ]
+        )
+
     def extract_forks(self, metric_json):
         """Extract forks data from forks JSON file."""
         return pd.DataFrame(metric_json)
@@ -130,6 +148,7 @@ class GithubExtractor(GCSExtractor):
         "popular_paths": extract_popular_paths,
         "popular_referrers": extract_popular_referrers,
         "stargazers": extract_stargazers,
+        "star_history": extract_star_history,
         "forks": extract_forks,
     }
 

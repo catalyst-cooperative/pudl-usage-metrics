@@ -97,6 +97,56 @@ def get_persistent_metrics(owner: str, repo: str, token: str, metric: str) -> st
     return json.dumps(metrics)
 
 
+def get_all_pages(url: str, headers: dict[str, str]) -> list:
+    """Get the items from every page of a Github API listing.
+
+    Raises:
+        requests.HTTPError: If any page can't be read.
+    """
+    items = []
+    next_url: str | None = url
+    while next_url:
+        response = requests.get(next_url, headers=headers, timeout=100)
+        response.raise_for_status()
+        items += response.json()
+        next_url = response.links.get("next", {}).get("url")
+    return items
+
+
+def get_stargazers(owner: str, repo: str, token: str) -> str:
+    """Get the users who have starred a repository, and when they did.
+
+    Github only lets admins and collaborators of the repository see this list.
+
+    Returns:
+        json (str): A JSON list of stargazers.
+
+    Raises:
+        ValueError: If the list is empty, so that it never replaces a real one.
+    """
+    stargazers = get_all_pages(
+        f"https://api.github.com/repos/{owner}/{repo}/stargazers?per_page=100",
+        headers={
+            "Authorization": f"token {token}",
+            # Includes the time of each star.
+            "Accept": "application/vnd.github.star+json",
+        },
+    )
+    if not stargazers:
+        raise ValueError(f"Github API returned no stargazers for {owner}/{repo}.")
+    return json.dumps(stargazers)
+
+
+def get_star_history(owner: str, repo: str, token: str) -> str:
+    """Get the number of stars given to a repository on each day since it was created.
+
+    Returns:
+        json (str): A JSON list of weeks, most recent first.
+    """
+    url = f"https://api.github.com/repos/{owner}/{repo}/stargazers/history?per_page=30"
+    return json.dumps(get_all_pages(url, {"Authorization": f"token {token}"}))
+
+
 def upload_to_bucket(data, metric):
     """Upload a gcp object."""
     bucket_name = PUDL_METRICS_ARCHIVES_BUCKET
@@ -123,7 +173,6 @@ def save_metrics():
         Metric("popular/referrers", "popular_referrers"),
         Metric("views", "views"),
     ]
-    # 2026-07-29: RIP Metric("stargazers", "stargazers")
     persistent_metrics = [Metric("forks", "forks")]
 
     for metric in biweekly_metrics:
@@ -133,3 +182,13 @@ def save_metrics():
     for metric in persistent_metrics:
         metric_data = get_persistent_metrics(owner, repo, token, metric.name)
         upload_to_bucket(metric_data, metric)
+
+    star_history = Metric("stargazers/history", "star_history")
+    upload_to_bucket(get_star_history(owner, repo, token), star_history)
+
+    # Only used to read the stargazers: this token can do more than the one above.
+    stargazers_token = os.environ["API_TOKEN_GITHUB_STARGAZERS"]
+    upload_to_bucket(
+        get_stargazers(owner, repo, stargazers_token),
+        Metric("stargazers", "stargazers"),
+    )
