@@ -60,6 +60,8 @@ jobs:
         id: github
         env:
           API_TOKEN_GITHUB: ${{ secrets.USAGE_STATS_ACCESS_TOKEN }}
+          # Only for listing stargazers, which needs an admin or collaborator.
+          API_TOKEN_GITHUB_STARGAZERS: ${{ secrets.PUDL_BOT_PAT }}
         run: |
           pixi run usage-metrics save github
 

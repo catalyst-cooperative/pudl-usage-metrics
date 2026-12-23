@@ -897,6 +897,38 @@ core_github_stargazers = _table_schema(
     primary_key=["id"],
 )
 
+# See docs: https://docs.github.com/en/rest/activity/starring
+core_github_star_history = _table_schema(
+    name="core_github_star_history",
+    columns=[
+        _column(
+            name="metrics_date",
+            dtype=Timestamp,
+            description=(
+                "The day the stars were given, as grouped by GitHub. In November 2026 "
+                "these matched days in US Pacific time."
+            ),
+        ),
+        _column(
+            name="new_stars",
+            dtype=int,
+            description="Number of current stars that were given on this day.",
+            nullable=False,
+        ),
+        _column(
+            name="total_stars",
+            dtype=int,
+            description=(
+                "Number of current stars that had been given by the end of this day. "
+                "Stars that were later removed are not counted."
+            ),
+            nullable=False,
+        ),
+    ],
+    description="Daily history of the stars given to the PUDL GitHub repository.",
+    primary_key=["metrics_date"],
+)
+
 # See: https://zenodo.org/help/statistics
 core_zenodo_logs = _table_schema(
     name="core_zenodo_logs",
@@ -1447,6 +1479,7 @@ usage_metrics_schemas: dict[str, pandera.DataFrameSchema] = {
         core_github_views,
         core_github_forks,
         core_github_stargazers,
+        core_github_star_history,
         core_zenodo_logs,
         core_eel_hole_log_ins,
         core_eel_hole_searches,
